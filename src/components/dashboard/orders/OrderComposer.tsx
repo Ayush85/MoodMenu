@@ -27,6 +27,7 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
   const [tableSearch, setTableSearch] = useState("");
   const [itemSearch, setItemSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("all");
+  const [changingTable, setChangingTable] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -164,8 +165,12 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
   }, [tableSearch, tables]);
   const availableMenuItems = useMemo(() => menuItems.filter((item) => item.isAvailable), [menuItems]);
   const unavailableCount = menuItems.length - availableMenuItems.length;
+  // "In order" lets staff review/edit what they've picked without scrolling the
+  // whole menu; it falls back to "all" once nothing is selected.
+  const activeCategoryId = selectedCategoryId === "selected" && orderDraft.length === 0 ? "all" : selectedCategoryId;
   const categoryFilters = useMemo(() => {
     const filters = [{ id: "all", name: "All items", count: availableMenuItems.length }];
+    if (orderDraft.length > 0) filters.push({ id: "selected", name: "In order", count: orderDraft.length });
     const categories = new Map<string, { id: string; name: string; count: number }>();
     for (const item of availableMenuItems) {
       const category = categories.get(item.categoryId);
@@ -173,15 +178,20 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
       else categories.set(item.categoryId, { id: item.categoryId, name: item.categoryName, count: 1 });
     }
     return filters.concat(Array.from(categories.values()));
-  }, [availableMenuItems]);
+  }, [availableMenuItems, orderDraft.length]);
   const filteredMenuItems = useMemo(() => {
     const search = itemSearch.trim().toLowerCase();
     return availableMenuItems.filter((item) => {
-      const matchesCategory = selectedCategoryId === "all" || item.categoryId === selectedCategoryId;
+      const matchesCategory =
+        activeCategoryId === "all" ||
+        (activeCategoryId === "selected" ? (selectedItems[item.id] || 0) > 0 : item.categoryId === activeCategoryId);
       const matchesSearch = !search || item.name.toLowerCase().includes(search);
       return matchesCategory && matchesSearch;
     });
-  }, [availableMenuItems, itemSearch, selectedCategoryId]);
+  }, [availableMenuItems, itemSearch, activeCategoryId, selectedItems]);
+  const visibleItemIds = useMemo(() => new Set(filteredMenuItems.map((item) => item.id)), [filteredMenuItems]);
+  const hiddenSelectedCount = orderDraft.filter((row) => !visibleItemIds.has(row.itemId)).length;
+  const showTablePicker = !selectedTable || changingTable;
   const groupedMenuItems = useMemo(() => {
     const groups = new Map<string, { categoryId: string; categoryName: string; items: MenuItemOption[] }>();
     for (const item of filteredMenuItems) {
@@ -221,9 +231,8 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
           tableId: selectedTableId,
           note: orderNote,
           items: orderDraft.map((row) => ({
-            itemName: row.itemName,
+            itemId: row.itemId,
             quantity: row.quantity,
-            unitPrice: row.unitPrice,
           })),
         }),
       });
@@ -252,18 +261,18 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <button aria-label="Close order composer" onClick={onClose} className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" />
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="new-order-title" className="relative flex h-[100dvh] min-h-0 max-h-none w-full max-w-none flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[min(92dvh,48rem)] sm:max-w-xl sm:rounded-3xl">
-        <header className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 sm:py-4">
+        <header className="flex shrink-0 items-center justify-between border-b border-gray-100 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-500">Staff order</p>
             <h2 id="new-order-title" className="mt-1 text-xl font-extrabold text-gray-900">Create new order</h2>
-            <p className="mt-0.5 text-xs text-gray-500">Add items for a table and send them to the kitchen.</p>
+            <p className="mt-0.5 hidden text-xs text-gray-500 sm:block">Add items for a table and send them to the kitchen.</p>
           </div>
           <button onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-gray-500" aria-label="Close">
             <span className="text-xl">×</span>
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-3 sm:p-6">
           <div className="space-y-4">
             {loadError && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{loadError}<button className="ml-2 min-h-11 underline" onClick={() => setLoadRetry(value => value + 1)}>Retry</button></div>}
             <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-3 sm:p-4">
@@ -275,10 +284,15 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
                     <p className="text-xs text-gray-500">Where should this order go?</p>
                   </div>
                 </div>
-                {selectedTable && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-bold text-orange-700">{selectedTable.label || `Table ${selectedTable.number}`}</span>}
+                {selectedTable && !changingTable && (
+                  <button type="button" onClick={() => setChangingTable(true)} className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-orange-100 px-3 text-[11px] font-bold text-orange-700">
+                    {selectedTable.label || `Table ${selectedTable.number}`}
+                    <span className="underline">Change</span>
+                  </button>
+                )}
               </div>
 
-              <div className="relative mt-3">
+              {showTablePicker && tables.length > 8 && <div className="relative mt-3">
                 <input
                   aria-label="Search tables"
                   value={tableSearch}
@@ -287,22 +301,26 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
                   className="control-input w-full pr-10"
                 />
                 {tableSearch && <button type="button" onClick={() => setTableSearch("")} aria-label="Clear table search" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">×</button>}
-              </div>
+              </div>}
 
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {showTablePicker && <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {filteredTables.map((table) => {
                   const active = table.id === selectedTableId;
+                  const extraLabel = table.label && table.label.trim().toLowerCase() !== `table ${table.number}` ? table.label : null;
                   return (
                     <button
                       type="button"
                       key={table.id}
                       aria-pressed={active}
-                      onClick={() => setSelectedTableId(active ? "" : table.id)}
-                      className={`flex min-h-16 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${active ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-gray-200 bg-white text-gray-700 hover:border-orange-300 hover:bg-orange-50/50"}`}
+                      onClick={() => {
+                        setSelectedTableId(active ? "" : table.id);
+                        setChangingTable(false);
+                      }}
+                      className={`flex min-h-14 items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-left transition ${active ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-gray-200 bg-white text-gray-700 hover:border-orange-300 hover:bg-orange-50/50"}`}
                     >
                       <span className="min-w-0">
                         <span className="block text-sm font-extrabold leading-tight">Table {table.number}</span>
-                        <span className={`block truncate text-[11px] leading-tight ${active ? "text-white/80" : "text-gray-400"}`}>{table.label || "No label"}</span>
+                        {extraLabel && <span className={`block truncate text-[11px] leading-tight ${active ? "text-white/80" : "text-gray-400"}`}>{extraLabel}</span>}
                       </span>
                       {active && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-extrabold">✓</span>}
                     </button>
@@ -310,7 +328,7 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
                 })}
                 {tables.length === 0 && <p className="col-span-full py-3 text-center text-xs text-gray-400">No tables configured yet</p>}
                 {tables.length > 0 && filteredTables.length === 0 && <p className="col-span-full py-3 text-center text-xs text-gray-400">No tables match your search</p>}
-              </div>
+              </div>}
             </div>
 
             <div className="rounded-2xl border border-gray-200 p-3 sm:p-4">
@@ -322,7 +340,7 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
                     <p className="text-xs text-gray-500">Tap an item to add one, or use the controls to adjust quantity.</p>
                   </div>
                 </div>
-                {itemCount > 0 && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-bold text-orange-700">{itemCount} item{itemCount === 1 ? "" : "s"}</span>}
+                {itemCount > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-bold text-orange-700">{itemCount} item{itemCount === 1 ? "" : "s"}</span>}
               </div>
 
               <div className="relative mt-3">
@@ -332,7 +350,7 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
 
               <div className="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
                 {categoryFilters.map((category) => {
-                  const active = category.id === selectedCategoryId;
+                  const active = category.id === activeCategoryId;
                   return (
                     <button
                       type="button"
@@ -347,6 +365,19 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
                   );
                 })}
               </div>
+              {hiddenSelectedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setItemSearch("");
+                    setSelectedCategoryId("selected");
+                  }}
+                  className="mt-2 flex min-h-10 w-full items-center justify-between rounded-xl bg-orange-50 px-3 text-left text-xs font-semibold text-orange-700"
+                >
+                  <span>{hiddenSelectedCount} selected item{hiddenSelectedCount === 1 ? " is" : "s are"} hidden by this filter</span>
+                  <span className="underline">Show</span>
+                </button>
+              )}
             </div>
 
             {/* No inner scroll on mobile — a scroll region nested inside the
@@ -419,7 +450,7 @@ export default function OrderComposer({ restaurantId, canTakeOrders, open, onClo
           </div>
         </div>
 
-        <footer className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-2.5 border-t border-gray-100 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] sm:px-6 sm:pb-5">
+        <footer className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-2 border-t border-gray-100 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] sm:gap-2.5 sm:p-5 sm:px-6 sm:pb-5">
           <div className="flex items-center justify-between gap-3 text-xs">
             <div className="min-w-0">
               <p className="truncate font-bold text-gray-900">{selectedTable ? selectedTable.label || `Table ${selectedTable.number}` : "Choose a table"}</p>

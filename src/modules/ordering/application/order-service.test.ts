@@ -130,6 +130,32 @@ test("staff order creation snapshots menu name and price", async () => {
   assert.equal(orderRepository.orders.length, 1);
 });
 
+test("staff order creation tells a missing menu item apart from a bad quantity", async () => {
+  const { service: orderService } = service();
+  // Regression: the composer once posted { itemName, quantity, unitPrice } with
+  // no itemId, which surfaced as the misleading "quantity must be between 1 and 20".
+  await assert.rejects(
+    orderService.createStaffOrder(owner, {
+      restaurantId: "restaurant-1",
+      tableId: "table-1",
+      items: [{ itemId: undefined as unknown as string, quantity: 1 }],
+    }),
+    (error: unknown) =>
+      error instanceof DomainError &&
+      error.code === "VALIDATION_FAILED" &&
+      error.message === "Each order line needs a valid menu item",
+  );
+  await assert.rejects(
+    orderService.createStaffOrder(owner, {
+      restaurantId: "restaurant-1",
+      tableId: "table-1",
+      items: [{ itemId: "item-1", quantity: 0 }],
+    }),
+    (error: unknown) =>
+      error instanceof DomainError && error.message === "Each item quantity must be between 1 and 20",
+  );
+});
+
 test("customer order creation rejects unavailable items and de-duplicates retries", async () => {
   const { service: orderService } = service();
   await assert.rejects(

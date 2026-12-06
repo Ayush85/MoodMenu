@@ -203,7 +203,10 @@ export class OrderService {
     }
     const quantities = new Map<string, number>();
     for (const item of items) {
-      if (!item.itemId || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
+      if (typeof item.itemId !== "string" || item.itemId.length === 0) {
+        throw new DomainError("VALIDATION_FAILED", "Each order line needs a valid menu item", { field: "items" });
+      }
+      if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
         throw new DomainError("VALIDATION_FAILED", "Each item quantity must be between 1 and 20");
       }
       const nextQuantity = (quantities.get(item.itemId) ?? 0) + item.quantity;

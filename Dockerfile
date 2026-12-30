@@ -7,6 +7,13 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# What the running app needs: production packages only. This keeps the Prisma
+# CLI, which docker-entrypoint.sh uses for migrations (it is a peer dependency
+# of @prisma/client), and drops the build and lint tools, including Next's
+# compiler, which only `next build` uses.
+FROM deps AS runtime-deps
+RUN npm prune --omit=dev && rm -rf node_modules/@next/swc-*
+
 # Build the application
 FROM base AS builder
 WORKDIR /app
@@ -20,7 +27,8 @@ ENV STANDALONE=true
 # (see .dockerignore, so secrets never end up baked into an image layer),
 # so these must come in as build args instead. Passed from
 # docker-compose.yml's `build.args`, which Compose fills from .env the same
-# way it fills `environment:` — without this, every NEXT_PUBLIC_FIREBASE_*
+# way it fills `environment:`, or by .github/workflows/ci.yml from
+# .github/public.env — without this, every NEXT_PUBLIC_FIREBASE_*
 # value silently compiles to `undefined` in the browser and push
 # notifications never even attempt to initialize.
 ARG NEXT_PUBLIC_FIREBASE_API_KEY
@@ -40,7 +48,10 @@ ENV NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID
 ENV NEXT_PUBLIC_FIREBASE_VAPID_KEY=$NEXT_PUBLIC_FIREBASE_VAPID_KEY
 ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 
-RUN npm run build
+# node_modules is dropped from the standalone output because the runner gets
+# the full set from runtime-deps. That keeps the layers that change on every
+# deploy small.
+RUN npm run build && rm -rf .next/standalone/node_modules
 
 # Production image
 FROM base AS runner
@@ -51,6 +62,10 @@ RUN apk add --no-cache postgresql-client su-exec && \
     addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
+# Packages first: this large layer only changes when package-lock.json does,
+# so a server that already has it skips the download.
+COPY --from=runtime-deps /app/node_modules ./node_modules
+
 # Copy built app
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
@@ -60,9 +75,6 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/src/generated ./src/generated
-
-# Copy full node_modules for prisma CLI + bcryptjs
-COPY --from=deps /app/node_modules ./node_modules
 
 # Copy scripts + entrypoint
 COPY --from=builder /app/scripts ./scripts

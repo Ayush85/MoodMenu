@@ -9,7 +9,8 @@ export default function AdminSidebar() {
   const pathname = usePathname();
 
   const links = [
-    { href: "/admin", label: "Dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+    { href: "/admin", label: "Overview", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+    { href: "/admin/activity", label: "Activity", icon: "M22 12h-4l-3 8L9 4l-3 8H2" },
     { href: "/admin/users", label: "Users", icon: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" },
     { href: "/admin/restaurants", label: "Restaurants", icon: "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" },
   ];
@@ -33,7 +34,8 @@ export default function AdminSidebar() {
         </div>
       </div>
 
-      <nav className="flex gap-2 overflow-x-auto pb-1 md:flex-1 md:block md:space-y-1 md:overflow-visible md:pb-0">
+      {/* Icons are left out on phones so that every link fits without scrolling. */}
+      <nav className="flex gap-1 overflow-x-auto pb-1 md:flex-1 md:block md:space-y-1 md:overflow-visible md:pb-0 [&_span[aria-hidden]]:hidden md:[&_span[aria-hidden]]:block">
         {links.map((link) => (
           <NavLink
             key={link.href}

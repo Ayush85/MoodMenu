@@ -13,6 +13,7 @@
 - Waiter: open staff ordering, select a table, add items, submit an order, update its status, and resolve a waiter call.
 - Kitchen: view the order queue and move an order through the permitted kitchen statuses.
 - Customer: scan a table QR link, view only available items, submit the same request twice, and confirm only one order is created.
+- Visits: open a table QR link while signed out, then check that the super admin overview (`/admin`) counts it. Signed-in owners and staff, bots and previews are never counted.
 - Session: close a table session and confirm terminal orders and session totals remain consistent.
 
 ## Observability and operations

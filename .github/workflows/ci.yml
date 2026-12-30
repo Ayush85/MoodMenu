@@ -45,10 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Read the public browser settings
-        env:
-          # A secret only so that a wrong paste can't show up in this public
-          # log. The values themselves are sent to every visitor's browser.
-          MENUOR_PUBLIC_ENV: ${{ secrets.MENUOR_PUBLIC_ENV }}
         run: .github/scripts/load-public-env.sh
       - name: Sign in to the container registry
         if: env.PUBLISH == 'true'

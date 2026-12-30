@@ -23,7 +23,7 @@ Don't run `docker compose build` on the server.
 
 ## Settings
 
-- `MENUOR_PUBLIC_ENV` (repository secret): the `NEXT_PUBLIC_` lines of the server's `.env`. They are compiled into the browser code, so after changing one in `.env`, change it here too and run the workflow again. Nothing else from `.env` belongs in it.
-- Everything else is read from `.env` on the server when the app starts, and never reaches GitHub.
+- `.github/public.env`: the `NEXT_PUBLIC_` lines of the server's `.env`. They are compiled into the browser code, so when one changes in `.env`, change it in this file too and merge to `main`. Every visitor's browser already receives these values. This repository is public, so nothing else from `.env` belongs there.
+- Everything else is read from `.env` on the server when the app starts, and never reaches GitHub. No GitHub secret is needed.
 
 Local development is unchanged: `docker compose up` still builds from the `Dockerfile`.

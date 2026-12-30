@@ -27,8 +27,8 @@ ENV STANDALONE=true
 # (see .dockerignore, so secrets never end up baked into an image layer),
 # so these must come in as build args instead. Passed from
 # docker-compose.yml's `build.args`, which Compose fills from .env the same
-# way it fills `environment:`, or by .github/workflows/ci.yml from the
-# MENUOR_PUBLIC_ENV secret — without this, every NEXT_PUBLIC_FIREBASE_*
+# way it fills `environment:`, or by .github/workflows/ci.yml from
+# .github/public.env — without this, every NEXT_PUBLIC_FIREBASE_*
 # value silently compiles to `undefined` in the browser and push
 # notifications never even attempt to initialize.
 ARG NEXT_PUBLIC_FIREBASE_API_KEY

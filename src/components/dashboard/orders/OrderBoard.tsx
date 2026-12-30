@@ -6,7 +6,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { readJson } from "@/lib/read-json";
 import OrderComposer from "./OrderComposer";
 import WaiterCallQueue from "./WaiterCallQueue";
-import { getAllowedOrderStatuses, getNextSuggestedStatus } from "./permissions";
+import { getAvailableOrderStatuses, getNextSuggestedStatus } from "./permissions";
 import type { ActorType, OrderStatus, OrderTicket, StaffRole } from "./types";
 
 interface Props {
@@ -185,10 +185,6 @@ export default function OrderBoard({ restaurantId, actorType, staffRole, canTake
     setActiveColumn(index);
   }
 
-  function canUpdateStatus(status: OrderStatus) {
-    return getAllowedOrderStatuses(actorType, staffRole).includes(status);
-  }
-
   async function updateOrderStatus(orderId: string, status: OrderStatus) {
     if (pendingRef.current.has(orderId)) return;
     pendingRef.current.add(orderId);
@@ -219,7 +215,7 @@ export default function OrderBoard({ restaurantId, actorType, staffRole, canTake
   }
 
   function handleOrderStatusClick(order: OrderTicket, status: OrderStatus) {
-    if (!canUpdateStatus(status)) return;
+    if (!getAvailableOrderStatuses(actorType, staffRole, order.status).includes(status)) return;
     if (status === "CANCELED") {
       setConfirmAction({
         title: "Cancel this order?",
@@ -238,7 +234,7 @@ export default function OrderBoard({ restaurantId, actorType, staffRole, canTake
 
   function renderOrderCard(order: OrderTicket) {
     const saving = pendingIds.has(order.id);
-    const actionStatuses = getAllowedOrderStatuses(actorType, staffRole).filter((status) => status !== order.status);
+    const actionStatuses = getAvailableOrderStatuses(actorType, staffRole, order.status);
     const suggestedStatus = getNextSuggestedStatus(actorType, staffRole, order.status);
     const isStale = (order.status === "NEW" || order.status === "PREPARING") &&
       now - new Date(order.createdAt).getTime() > 10 * 60 * 1000;
@@ -269,7 +265,7 @@ export default function OrderBoard({ restaurantId, actorType, staffRole, canTake
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {suggestedStatus && canUpdateStatus(suggestedStatus) && (
+          {suggestedStatus && actionStatuses.includes(suggestedStatus) && (
             <button disabled={saving} aria-busy={saving} onClick={() => handleOrderStatusClick(order, suggestedStatus)} className="flex min-h-10 items-center gap-1 rounded-lg bg-orange-500 px-3.5 text-xs font-bold text-white transition hover:bg-orange-600">
               <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />

@@ -7,13 +7,14 @@ interface Props {
   tableNumber: number;
   callMessage: string;
   callStatus: "idle" | "calling" | "sent" | "error";
+  notice: string | null;
   onMessageChange: (msg: string) => void;
   onCall: () => void;
   onClose: () => void;
   theme: MoodTheme;
 }
 
-export default function CallWaiterModal({ tableNumber, callMessage, callStatus, onMessageChange, onCall, onClose, theme }: Props) {
+export default function CallWaiterModal({ tableNumber, callMessage, callStatus, notice, onMessageChange, onCall, onClose, theme }: Props) {
   const isDark = theme.mode === "dark";
 
   const dialogRef = useDialog(true, onClose);
@@ -56,6 +57,8 @@ export default function CallWaiterModal({ tableNumber, callMessage, callStatus, 
             color: isDark ? "#fff" : "#000",
           }}
         />
+
+        {notice && <p role="status" className="mb-4 text-sm font-semibold">{notice}</p>}
 
         <div className="flex gap-3">
           <button

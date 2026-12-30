@@ -69,3 +69,15 @@ test("Order.advanceTo enforces lifecycle and role capability rules", () => {
   assert.equal(paid.status, "PAID");
 });
 
+test("Order.advanceTo lets an order be served without a kitchen step", () => {
+  const order = Order.create({
+    restaurantId: "restaurant-1",
+    tableId: "table-1",
+    sessionId: "session-1",
+    lines: [{ snapshot: momo, quantity: 1 }],
+    createdAt: clock.now(),
+  });
+
+  assert.equal(order.advanceTo("SERVED", "WAITER", clock).status, "SERVED");
+  assert.throws(() => order.advanceTo("PAID", "WAITER", clock));
+});

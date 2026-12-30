@@ -3,7 +3,9 @@ export type OrderStatus = "NEW" | "PREPARING" | "SERVED" | "PAID" | "CANCELED";
 export type OrderCapability = "OWNER" | "WAITER" | "KITCHEN";
 
 export const allowedNextStatuses: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
-  NEW: ["PREPARING", "CANCELED"],
+  // SERVED directly: small cafes have no kitchen screen, and waiters cannot
+  // set PREPARING themselves.
+  NEW: ["PREPARING", "SERVED", "CANCELED"],
   PREPARING: ["SERVED", "CANCELED"],
   SERVED: ["PAID"],
   PAID: [],

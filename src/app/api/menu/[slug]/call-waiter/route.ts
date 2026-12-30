@@ -22,7 +22,9 @@ export const POST = withApiLogging(async function POST(
   const { slug } = await params;
   const body = await req.json().catch(() => ({}));
 
-  const requestLimit = checkRateLimit(`call-waiter:${getClientIp(req)}`, 20, 10 * 60 * 1000);
+  // Everyone on the restaurant's WiFi shares one address, so this only stops
+  // floods. The limit on real calls is per table, below.
+  const requestLimit = checkRateLimit(`call-waiter:${getClientIp(req)}`, 300, 10 * 60 * 1000);
   if (!requestLimit.allowed) {
     return NextResponse.json(
       { error: "Too many requests. Please wait a moment and try again." },
@@ -52,9 +54,18 @@ export const POST = withApiLogging(async function POST(
 
     const since = new Date(Date.now() - 2 * 60 * 1000);
     if (await waiterCalls.hasRecentPending(actor.tableId, since)) {
+      return NextResponse.json({ alreadyCalled: true });
+    }
+
+    const callLimit = checkRateLimit(
+      `call-waiter:${actor.tableId}:${getClientIp(req)}`,
+      10,
+      10 * 60 * 1000,
+    );
+    if (!callLimit.allowed) {
       return NextResponse.json(
-        { error: "A waiter has already been called. Please wait." },
-        { status: 429 },
+        { error: "Too many calls from this table. Please ask a staff member." },
+        { status: 429, headers: { "Retry-After": String(callLimit.retryAfterSeconds) } },
       );
     }
 

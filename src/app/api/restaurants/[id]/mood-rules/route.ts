@@ -66,7 +66,16 @@ export const DELETE = withApiLogging(async function DELETE(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  await prisma.moodRule.delete({ where: { id: ruleId } });
+  // Checked before the query: Prisma ignores an undefined id, which would
+  // match every rule this restaurant has.
+  if (typeof ruleId !== "string" || !ruleId) {
+    return NextResponse.json({ error: "A mood rule id is required" }, { status: 400 });
+  }
+
+  const { count } = await prisma.moodRule.deleteMany({ where: { id: ruleId, restaurantId: id } });
+  if (count === 0) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   return NextResponse.json({ success: true });
 });

@@ -203,9 +203,13 @@ calculation and legal status transitions:
 
 ```text
 NEW → PREPARING → SERVED → PAID
+  ├──────────────→ SERVED
   └──────────────→ CANCELED
 PREPARING ───────→ CANCELED
 ```
+
+`NEW → SERVED` covers restaurants with no kitchen screen, where nobody is there
+to press `PREPARING`.
 
 Role capability is separate from lifecycle validity:
 

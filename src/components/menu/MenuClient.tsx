@@ -8,6 +8,7 @@ import { useDialog } from "@/components/ui/use-dialog";
 import { trackVisitAction } from "@/lib/visit-tracker";
 import VisitTracker from "@/components/VisitTracker";
 import { recoverOrders } from "./order-recovery";
+import { readWaiterCallResult, WAITER_CALL_FAILED } from "./waiter-call-result";
 import MenuHero from "./MenuHero";
 import MenuItemCard from "./MenuItemCard";
 import FeaturedSection from "./FeaturedSection";
@@ -92,6 +93,7 @@ export default function MenuClient({
 
   // Waiter call state
   const [callStatus, setCallStatus] = useState<"idle" | "calling" | "sent" | "error">("idle");
+  const [callNotice, setCallNotice] = useState<string | null>(null);
   const [callMessage, setCallMessage] = useState("");
   const [showCallModal, setShowCallModal] = useState(false);
   const [showWifiRequired, setShowWifiRequired] = useState(false);
@@ -264,6 +266,7 @@ export default function MenuClient({
   // Check WiFi first, then open call modal
   async function handleCallWaiterTap() {
     setWifiAction("waiter");
+    setCallNotice(null);
     if (!tableNumber) return;
     if (wifiVerified) {
       setShowCallModal(true);
@@ -293,6 +296,7 @@ export default function MenuClient({
     setWifiAction("waiter");
     if (!tableNumber) return;
     setCallStatus("calling");
+    setCallNotice(null);
 
     try {
       const res = await fetch(`/api/menu/${restaurant.slug}/call-waiter`, {
@@ -301,21 +305,29 @@ export default function MenuClient({
         body: JSON.stringify({ tableNumber, tableToken, message: callMessage || undefined }),
       });
 
-      if (res.ok || res.status === 429) {
-        if (res.ok) trackVisitAction("CALL_WAITER");
+      const result = await readWaiterCallResult(res);
+      if (result.status === "sent") {
+        trackVisitAction("CALL_WAITER");
         setCallStatus("sent");
         setShowCallModal(false);
         setCallMessage("");
         setTimeout(() => setCallStatus("idle"), 10000);
-      } else if (res.status === 403) {
+      } else if (result.status === "already-called") {
+        // Keep the modal open: this guest's note was not passed on.
+        setCallNotice("A waiter is already on the way.");
+        setCallStatus("sent");
+        setTimeout(() => setCallStatus("idle"), 10000);
+      } else if (result.status === "wifi-required") {
         setShowCallModal(false);
         setShowWifiRequired(true);
         setCallStatus("idle");
       } else {
+        setCallNotice(result.message);
         setCallStatus("error");
         setTimeout(() => setCallStatus("idle"), 3000);
       }
     } catch {
+      setCallNotice(WAITER_CALL_FAILED);
       setCallStatus("error");
       setTimeout(() => setCallStatus("idle"), 3000);
     }
@@ -664,6 +676,7 @@ export default function MenuClient({
           tableNumber={tableNumber}
           callMessage={callMessage}
           callStatus={callStatus}
+          notice={callNotice}
           onMessageChange={setCallMessage}
           onCall={callWaiter}
           onClose={() => setShowCallModal(false)}

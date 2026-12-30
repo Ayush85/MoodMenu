@@ -19,6 +19,10 @@ services:
       - menuor_pgdata:/var/lib/postgresql/data
 
   app:
+    # Locally this is built from the Dockerfile below. On the server it is
+    # built by GitHub instead, and scripts/deploy-vps.sh downloads it and gives
+    # it this name, so nothing is ever compiled there.
+    image: menuor-app:current
     build:
       context: .
       dockerfile: Dockerfile

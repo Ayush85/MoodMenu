@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -26,3 +29,40 @@ jobs:
       - run: npm run lint
       - run: npm run check:architecture
       - run: npm run build
+
+  # Builds the production image here, because the server is too small to do it.
+  # Pull requests build and test it. On main it is also stored in GitHub's
+  # container registry under its commit, for scripts/deploy-vps.sh to download.
+  image:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the public browser settings
+        env:
+          # A secret only so that a wrong paste can't show up in this public
+          # log. The values themselves are sent to every visitor's browser.
+          MENUOR_PUBLIC_ENV: ${{ secrets.MENUOR_PUBLIC_ENV }}
+        run: .github/scripts/load-public-env.sh
+      - name: Sign in to the container registry
+        if: env.PUBLISH == 'true'
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build the image
+        run: .github/scripts/build-image.sh
+      - name: Start it against an empty database
+        run: .github/scripts/smoke-test-image.sh menuor-app:ci
+      - name: Store it in the container registry
+        if: env.PUBLISH == 'true'
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker tag menuor-app:ci "$image"
+          docker push "$image"
+          echo "Ready to deploy: \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

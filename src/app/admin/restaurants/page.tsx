@@ -132,6 +132,9 @@ export default function AdminRestaurantsPage() {
                     {new Date(r.createdAt).toLocaleDateString()}
                   </span>
                   <div className="flex items-center gap-3">
+                    <Link href={`/admin/restaurants/${r.id}`} className="text-sm font-medium text-gray-700 hover:text-gray-900">
+                      Stats
+                    </Link>
                     <button
                       onClick={() => toggleSuspended(r.id, !r.isSuspended)}
                       className={`text-sm font-medium ${

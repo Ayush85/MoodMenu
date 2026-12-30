@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getRestaurantLandingUrl, getRestaurantMenuUrl } from "@/lib/restaurant-site";
 import { DEFAULT_THEME, MoodTheme, LandingPageContent, getFontOption } from "@/types";
 import InteractiveLanding from "@/components/restaurant/InteractiveLanding";
+import VisitTracker from "@/components/VisitTracker";
 import { serializeJsonLd } from "@/lib/structured-data";
 import { safeExternalUrl } from "@/lib/urls";
 
@@ -144,6 +145,7 @@ export default async function LandingPage({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       {fontOption && <link rel="stylesheet" href={fontOption.stylesheetUrl} />}
+      <VisitTracker slug={slug} />
       <InteractiveLanding
         name={restaurant.name}
         city={restaurant.city}

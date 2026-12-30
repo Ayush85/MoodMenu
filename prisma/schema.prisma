@@ -46,6 +46,28 @@ enum OfferType {
   CUSTOM
 }
 
+enum VisitSource {
+  TABLE_QR
+  DIRECT
+  SEARCH
+  SOCIAL
+  WEBSITE
+}
+
+enum VisitDevice {
+  PHONE
+  TABLET
+  COMPUTER
+}
+
+enum VisitActionType {
+  VIEW_ITEM
+  ADD_ITEM
+  PLACE_ORDER
+  CALL_WAITER
+  VIEW_WIFI
+}
+
 model User {
   id               String       @id @default(cuid())
   email            String       @unique
@@ -90,6 +112,8 @@ model Restaurant {
   sessions         TableSession[]
   expenses         Expense[]
   offers           Offer[]
+  visits           MenuVisit[]
+  visitActions     MenuVisitAction[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 }
@@ -156,6 +180,7 @@ model WaiterCall {
 
   @@index([restaurantId, status])
   @@index([tableId, status, createdAt])
+  @@index([createdAt])
 }
 
 model OrderTicket {
@@ -177,6 +202,8 @@ model OrderTicket {
   @@index([tableId, createdAt])
   @@index([sessionId, status])
   @@index([restaurantId, status])
+  @@index([restaurantId, createdAt])
+  @@index([createdAt])
 }
 
 model OrderLine {
@@ -259,6 +286,48 @@ model AuditEvent {
 
   @@index([restaurantId, occurredAt])
   @@index([entityType, entityId])
+  @@index([occurredAt])
+}
+
+// One guest's stay on a restaurant's public pages. Holds no name, IP address,
+// user agent or full referrer: visitorId is a random id made by the guest's
+// browser for this one restaurant, so it can't be linked across restaurants.
+model MenuVisit {
+  id           String            @id
+  restaurantId String
+  restaurant   Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  visitorId    String
+  source       VisitSource       @default(DIRECT)
+  device       VisitDevice       @default(PHONE)
+  // Set only when the guest came with a valid signed table QR.
+  tableNumber  Int?
+  isReturning  Boolean           @default(false)
+  startedAt    DateTime          @default(now())
+  lastSeenAt   DateTime          @default(now())
+  actions      MenuVisitAction[]
+
+  @@index([restaurantId, startedAt])
+  @@index([restaurantId, visitorId])
+  @@index([startedAt])
+  @@index([lastSeenAt])
+}
+
+// What a guest did during a visit, once per visit (and per dish), so counts
+// read as "visits that viewed this dish" and can't be inflated by re-tapping.
+model MenuVisitAction {
+  id           String          @id @default(cuid())
+  visitId      String
+  visit        MenuVisit       @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  restaurantId String
+  restaurant   Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  type         VisitActionType
+  // MenuItem id for VIEW_ITEM and ADD_ITEM, empty otherwise.
+  itemId       String          @default("")
+  createdAt    DateTime        @default(now())
+
+  @@unique([visitId, type, itemId])
+  @@index([restaurantId, createdAt])
+  @@index([createdAt])
 }
 
 model MoodRule {

@@ -5,6 +5,8 @@ import { Search, X } from "lucide-react";
 import { MoodTheme, WeatherData } from "@/types";
 import QRCode from "qrcode";
 import { useDialog } from "@/components/ui/use-dialog";
+import { trackVisitAction } from "@/lib/visit-tracker";
+import VisitTracker from "@/components/VisitTracker";
 import { recoverOrders } from "./order-recovery";
 import MenuHero from "./MenuHero";
 import MenuItemCard from "./MenuItemCard";
@@ -111,6 +113,10 @@ export default function MenuClient({
 
   // Item detail
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
+  const openItem = useCallback((item: MenuItemData) => {
+    setSelectedItem(item);
+    trackVisitAction("VIEW_ITEM", item.id);
+  }, []);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   // Item search
@@ -296,6 +302,7 @@ export default function MenuClient({
       });
 
       if (res.ok || res.status === 429) {
+        if (res.ok) trackVisitAction("CALL_WAITER");
         setCallStatus("sent");
         setShowCallModal(false);
         setCallMessage("");
@@ -319,6 +326,7 @@ export default function MenuClient({
   function addToCart(item: MenuItemData, quantity = 1) {
     if (!tableNumber) return;
     setOrderError(null);
+    trackVisitAction("ADD_ITEM", item.id);
     setCart((current) => {
       const existing = current.find((line) => line.itemId === item.id);
       if (existing) {
@@ -394,6 +402,7 @@ export default function MenuClient({
       }
 
       const order = data as CustomerOrder;
+      trackVisitAction("PLACE_ORDER");
       setCart([]);
       pendingOrderRequestKey.current = null;
       pendingOrderSnapshot.current = null;
@@ -422,6 +431,10 @@ export default function MenuClient({
       className="min-h-screen transition-colors duration-700"
       style={{ backgroundColor: theme.bg, color: theme.text, fontFamily }}
     >
+      {!previewMode && (
+        <VisitTracker slug={restaurant.slug} tableNumber={tableNumber} tableToken={tableToken} />
+      )}
+
       {/* Preview Mode Banner */}
       {previewMode && (
         <div
@@ -448,7 +461,7 @@ export default function MenuClient({
 
       {/* Recommended-for-the-weather rail */}
       <div className="max-w-lg mx-auto">
-        <FeaturedSection items={featuredItems} ruleName={ruleName} theme={theme} onTap={setSelectedItem} />
+        <FeaturedSection items={featuredItems} ruleName={ruleName} theme={theme} onTap={openItem} />
       </div>
 
       <div className="max-w-lg mx-auto px-4">
@@ -514,7 +527,7 @@ export default function MenuClient({
                       item={item}
                       theme={theme}
                       layout={cardStyle}
-                      onTap={setSelectedItem}
+                      onTap={openItem}
                       onAdd={tableNumber ? addToCart : undefined}
                     />
                   ))}
@@ -532,7 +545,7 @@ export default function MenuClient({
           cardStyle={cardStyle}
           activeCategory={activeCategory}
           onCategoryChange={handleCategoryChange}
-          onTapItem={setSelectedItem}
+          onTapItem={openItem}
           onAddToOrder={tableNumber ? addToCart : undefined}
           hideContent={showSearch && !!searchQuery}
         />
@@ -634,7 +647,10 @@ export default function MenuClient({
         hasWifi={!!restaurant.wifiSsid}
         callStatus={callStatus}
         onCallWaiter={handleCallWaiterTap}
-        onToggleWifi={() => setShowWifiModal((v) => !v)}
+        onToggleWifi={() => {
+          if (!showWifiModal) trackVisitAction("VIEW_WIFI");
+          setShowWifiModal((v) => !v);
+        }}
         cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
         cartTotal={cart.reduce((sum, item) => sum + item.price * item.quantity, 0)}
         hasActiveOrder={activeOrders.length > 0}
